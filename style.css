@@ -25,8 +25,8 @@ p { margin: 0 0 16px; }
 .archive-title { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .entry { display: grid; grid-template-columns: 175px minmax(0, 1fr); gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--border); }
 .entry-date { font-size: 13px; color: var(--muted); }
-.entry-date time, .entry-date span { display: block; }
-.entry-date span { margin-top: 5px; }
+.entry-date time, .entry-date span { display: inline; }
+.entry-date span { color: var(--muted); }
 .entry h3 { margin: 0 0 6px; font-size: 17px; }
 .entry h3 a { color: var(--text); text-decoration: none; }
 .entry h3 a:hover { color: var(--link); text-decoration: underline; }
@@ -68,8 +68,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; background:
   main { padding-top: 28px; }
   nav ul { gap: 16px; }
   .entry { grid-template-columns: 1fr; gap: 8px; padding: 17px 0; }
-  .entry-date time, .entry-date span { display: inline; }
-  .entry-date span { margin-left: 10px; }
   h1, article h1 { font-size: 24px; }
   .barrow { grid-template-columns: 86px minmax(0,1fr) 55px; gap: 8px; }
 }
