@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="How an espionage campaign used established cloud services for command and control.">
-  <title>Operation ShadowCloud: abusing trusted infrastructure | AlexTrace</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="A technical note on command and control, beaconing and defensive investigation.">
+  <title>Command and control (C2): understanding the traffic | AlexTrace</title>
+  <link rel="stylesheet" href="style.css?v=20261206b">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -16,7 +16,49 @@
       <ul><li><a href="index.html#research">Research</a></li><li><a href="about.html">About</a></li></ul>
     </nav>
   </header>
-  <main class="wrap reading" id="main"><a class="back" href="index.html#research">All reports</a><article><p class="meta">Research note 003 / 6 December 2026 / Alex</p><h1>Operation ShadowCloud: abusing trusted infrastructure</h1><p class="dek">Cloud-based command and control and the limits of evidence from recovered GitHub records.</p><hr class="rule"><h2>Overview</h2><p>On 17 November 2026, Kaspersky described an espionage operation involving GitDoor and GraphDoor backdoors. Its researchers found that communications used established services including GitHub, Microsoft SharePoint and Ably. [1, 2]</p><p>Reports published on 3–4 December describe Apiiro's follow-up research. The researchers recovered 80,409 commands from GitHub history, identified 104 associated repositories and reported likely targets in 23 countries. These figures come from the published reporting. [3, 4]</p><h2>Intelligence assessment</h2><p>GitHub and SharePoint are used for normal business activity, so blocking connections based on the domain alone would cause problems. Equally, allowing all traffic to trusted services can leave malicious activity undetected. The process making the connection and its behaviour are important when assessing whether the traffic is suspicious.</p><p>The recovered commands show what operators requested from compromised systems. Apiiro could not inspect the private repositories used to receive responses. A request for a document is therefore not proof that the attackers obtained it. [3]</p><h2>Attribution and confidence</h2><p>Kaspersky described similarities to activity associated with FamousSparrow and CopperTurtle, including shared staging locations and deployments occurring close together on victim systems. The researchers did not establish a definitive group attribution. [2]</p><p><strong>High confidence:</strong> published technical analysis documents abuse of legitimate cloud services. <strong>Moderate confidence:</strong> the observed overlaps are consistent with connections to Chinese-speaking operators. <strong>Unresolved:</strong> the specific group responsible, the extent of successful exfiltration and the number of confirmed affected organisations.</p><h2>Defensive implications</h2><p>Defenders should compare network logs with endpoint activity. If a process starts connecting to a cloud service it does not normally use, investigate the connection and look for supporting evidence in endpoint logs. Unusual traffic alone is not proof of compromise.</p><h2>Sources and limitations</h2><p>This is a public-source assessment. No malware execution, repository reconstruction or original telemetry collection was undertaken. The Apiiro findings are cited through secondary reporting because its original article could not be retrieved directly during preparation.</p><ol class="refs"><li><a href="https://securelist.com/operation-shadowcloud-gitdoor/122004/">Kaspersky Securelist, Operation ShadowCloud, Part 1</a>, 17 November 2026.</li><li><a href="https://securelist.com/operation-shadowcloud-graphdoor/122005/">Kaspersky Securelist, Operation ShadowCloud, Part 2</a>, 17 November 2026.</li><li><a href="https://www.securityweek.com/github-history-exposes-two-years-of-chinese-espionage-orders/">SecurityWeek, GitHub history exposes espionage orders</a>, 3 December 2026.</li><li><a href="https://thehackernews.com/2026/12/github-commit-history-exposes-80409.html">The Hacker News, reporting on recovered GitHub commands</a>, 4 December 2026.</li></ol><p class="disclosure">Research note: This assessment was developed for AlexTrace with AI assistance in finding and comparing published research and drafting the analysis. The malware findings and command counts come from the cited researchers rather than original malware testing.</p></article></main>
+  <main class="wrap reading" id="main"><a class="back" href="index.html#research">All reports</a><article>
+<p class="meta">Technical note 003 / 6 December 2026 / Alex</p>
+<h1>Command and control (C2): understanding the traffic</h1>
+<p class="dek">How an attacker communicates with a compromised machine and how a defender can investigate the connection.</p>
+<hr class="rule">
+<h2>What is C2?</h2>
+<p>Command and control (C2) describes the communication between an attacker and a system they have compromised. Once a malicious program is running on a machine, a C2 channel can allow the attacker to issue instructions remotely and receive information in return. This is different from gaining initial access. A system can be compromised without establishing a C2 connection.</p>
+<p>MITRE ATT&amp;CK lists command and control as tactic TA0011. A tactic describes the attacker's objective. The individual techniques describe ways of achieving that objective, such as communicating over web protocols (T1071.001). [1, 2]</p>
+<figure class="fig">
+<svg viewBox="0 0 600 190" width="100%" role="img" aria-label="A compromised host exchanges communications with remote command and control infrastructure. Endpoint and network logs give the defender evidence of the exchange.">
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#aaa"/></marker></defs>
+<g fill="#1b1b1b" stroke="#777"><rect x="12" y="12" width="174" height="54" rx="2"/><rect x="414" y="12" width="174" height="54" rx="2"/><rect x="200" y="127" width="200" height="48" rx="2"/></g>
+<g stroke="#aaa" fill="none" marker-end="url(#arrow)"><path d="M186 28H414"/><path d="M414 51H186"/><path stroke-dasharray="4 4" d="M100 66V100H250V127"/><path stroke-dasharray="4 4" d="M300 66V127"/></g>
+<g fill="#ddd" font-family="Arial,Helvetica,sans-serif" text-anchor="middle" font-size="14"><text x="99" y="35">Compromised</text><text x="99" y="52">host</text><text x="501" y="35">Remote C2</text><text x="501" y="52">infrastructure</text><text x="300" y="21">Host traffic</text><text x="300" y="47">Response</text><text x="300" y="148">Defender's telemetry</text><text x="300" y="164" font-size="12">Endpoint and network logs</text></g>
+</svg>
+<figcaption>Figure 1. Simplified C2 communication model. The dashed lines represent defensive observations rather than attacker traffic.</figcaption>
+</figure>
+<h2>Terminology</h2>
+<div class="tablewrap"><table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>C2 infrastructure</td><td>The systems or services used to communicate with compromised machines. A domain or IP address may be one part of this infrastructure.</td></tr>
+<tr><td>Beaconing</td><td>Repeated communication from a host to a remote destination. Malware can use periodic check-ins but legitimate software can behave similarly.</td></tr>
+<tr><td>IOC</td><td>Indicator of compromise. A potential sign of malicious activity, such as a known malicious domain or file hash.</td></tr>
+<tr><td>TTP</td><td>Tactics, techniques and procedures. A description of attacker objectives and behaviour rather than a single observable address or file.</td></tr>
+<tr><td>Passive DNS</td><td>Historical DNS observations that can help link domains with IP addresses over time. A shared IP does not establish shared control.</td></tr>
+</tbody></table></div>
+<h2>Investigating suspicious traffic</h2>
+<p>Consider a hypothetical workstation that makes an HTTPS connection to an unfamiliar domain every 60 seconds. The domain has no known malicious reputation. There is not yet enough evidence to classify the traffic as C2.</p>
+<p>One explanation is malware checking for instructions. Another is a legitimate monitoring agent or application checking for updates. The investigation should start by establishing which process initiated the traffic.</p>
+<div class="tablewrap"><table><thead><tr><th scope="col">Evidence to examine</th><th scope="col">Reason</th></tr></thead><tbody>
+<tr><td>Endpoint logs</td><td>Identify the process responsible for the connections and examine its execution history.</td></tr>
+<tr><td>Network and DNS logs</td><td>Establish the destination, connection history and whether other machines exhibit similar behaviour.</td></tr>
+<tr><td>Domain reputation and history</td><td>Check public threat intelligence and historical DNS records for relevant context.</td></tr>
+<tr><td>Approved software inventory</td><td>Determine whether an authorised application could account for the activity.</td></tr>
+</tbody></table></div>
+<p>HTTPS protects data in transit but does not establish that the application communicating over it is legitimate. MITRE's detection guidance includes investigating abnormal processes using common network protocols. [3]</p>
+<h2>When does an observation become intelligence?</h2>
+<p>If endpoint evidence identifies an unauthorised program and its activity corresponds with a confirmed malicious destination, the C2 hypothesis becomes much stronger. An analyst can then document the indicators and investigate whether other observed activity is related.</p>
+<p>For threat intelligence, the interesting question is whether the evidence can connect incidents or improve detection elsewhere. A common hosting provider or IP address is weak evidence of common ownership on its own. Corroboration matters more than the number of superficial similarities.</p>
+<p>My main takeaway from this example is that a regular connection is a lead to investigate, not a verdict. The same network behaviour can have very different explanations depending on the process and the surrounding evidence.</p>
+<h2>References</h2>
+<ol class="refs"><li><a href="https://attack.mitre.org/tactics/TA0011/">MITRE ATT&amp;CK: Command and Control (TA0011)</a></li><li><a href="https://attack.mitre.org/techniques/T1071/001/">MITRE ATT&amp;CK: Web Protocols (T1071.001)</a></li><li><a href="https://attack.mitre.org/detectionstrategies/DET0444/">MITRE ATT&amp;CK: Detection of Command and Control Over Application Layer Protocols (DET0444)</a></li></ol>
+<p class="disclosure">AI assisted with the technical explanation, source review and drafting. The investigation example is hypothetical.</p>
+</article></main>
   <footer><div class="wrap foot"><span>AlexTrace / Alex</span><a href="about.html">About this site</a></div></footer>
 </body>
 </html>
